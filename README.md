@@ -23,9 +23,14 @@ This repository holds the course implementation, its tests, the benchmark toolin
 
 **Input:** raw little-endian FP32 values, a bit width of 4 or 8, a 64-bit seed, and 32-bit tensor and invocation identifiers. Empty and all-zero vectors use scale zero. Nonfinite values and norms unrepresentable as finite FP32 are rejected. Arbitrary lengths include odd lengths and partial CUDA blocks.
 
-1. **K1, scale:** compute the L2 norm with max-rescaling and a fixed pairwise reduction order. CUDA distributes the reduction while preserving its logical order.
-2. **K2, stochastic rounding:** normalize magnitudes and randomly choose adjacent integer codes. Philox4x32-10 maps the seed and identifiers to groups of four elements; launch geometry does not select random words.
-3. **K3, packing:** CUDA packs on the GPU, with one thread writing each output byte. At 4 bits two codes share a byte; an odd final element leaves a zero high nibble. The host writes the header and decodes the returned record.
+1. **K1, scale:** Compute the L2 norm using max-rescaling, grid-stride loops, and staged parallel reductions. The pairwise summation preserves the C implementation’s logical addition order.
+<img width="2205" height="1479" alt="CSC612M  Simplified K1 Parallel drawio" src="https://github.com/user-attachments/assets/c6c4bba8-753e-45d2-a77f-93438eaf2474" />
+
+2. **K2, stochastic rounding:** Each thread processes groups of up to four elements, scales their magnitudes, stochastically rounds them, and restores their signs to produce unsigned codes. Philox4x32-10 assigns random words by seed and logical identifiers, independently of launch geometry.
+<img width="1878" height="2127" alt="CSC612M  Simplified K2 Parallel drawio" src="https://github.com/user-attachments/assets/5618abaf-295b-4b42-9abc-d8e64e48c308" />
+
+3. **K3, packing:** : Each thread writes one payload byte per grid-stride iteration: one code at 8 bits or two at 4 bits. An unpaired final 4-bit code occupies the low nibble, with the high nibble set to zero. The host adds the 20-byte record header.
+<img width="3267" height="2091" alt="CSC612M  Simplified K3 Parallel drawio" src="https://github.com/user-attachments/assets/43bac3b5-a3c4-4adb-a7d1-0632027b81ac" />
 
 **Output:** a version-1 `MSQ1` record with a 20-byte header and `ceil(N*bits/8)` payload bytes. Decoding produces FP32 approximations. For nonempty input the byte compression ratio is `4*N / (20 + ceil(N*bits/8))`; tiny records can exceed input size. The [technical contract](docs/technical-contract.md) defines arithmetic, layout, and rejection rules.
 
