@@ -259,4 +259,4 @@ This snapshot covers three sizes at an older revision and supplies no final resu
 ## Proposal
 
 - [Proposal paper](proposal-paper.pdf): "When Does the GPU Pay Off? Stage-Level Costs of Stochastic Quantization in CUDA".
-- [Proposal video](https://drive.google.com/drive/folders/1xVHdF_vXFP3a5Te5dYMXvwBCPO8gHVm5?usp=sharing) (Google Drive).
+- [Proposal video](https://drive.google.com/file/d/1e7_Q2y0UL9UQ151qstnudfMYJEyBrvp0/view) (Google Drive).
