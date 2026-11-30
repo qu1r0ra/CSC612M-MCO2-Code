@@ -2,7 +2,10 @@
 
 ## Final report
 
-**Status: measurements are complete (two full nine-size sweeps) and the candidate verification receipt is written. Chan completed the co-author rerun, and the final report has been drafted. The video, an accessible final report PDF link, and the AHA accounts from Chan and Umali are pending.**
+The course implementation, final report, presentation, and supporting evidence are collected here.
+
+- [Final report](final-report.pdf)
+- [Final presentation](https://drive.google.com/file/d/1W4YgUk5ae65rbwvnMXMzW1oM3kEPnzmD/view?usp=drive_link) (Google Drive)
 
 ### Purpose and scope
 
@@ -10,7 +13,7 @@ When does CUDA compression cost less time than sequential C compression? This pr
 
 The required course comparison is **single-thread scalar C versus CUDA SIMT**, at **4 and 8 bits**, on dense synthetic vectors of **nine sizes from 1,024 to 4,194,304 elements** (2^10 to 2^14, then 2^16, 2^18, 2^20, 2^22).
 
-This repository holds the course implementation, its tests, the benchmark tooling, and the earlier reports. The code comes from [stochastic-quantization-backends](https://github.com/qu1r0ra/stochastic-quantization-backends); the publication paper is a separate project. The table below links the source comparison and the verification receipt.
+This repository holds the course implementation, its tests, benchmark tooling, and course reports. The code comes from [stochastic-quantization-backends](https://github.com/qu1r0ra/stochastic-quantization-backends); the publication paper is a separate project. The table below links the source comparison and the verification receipt.
 
 | Final provenance | Evidence |
 | --- | --- |
@@ -30,7 +33,7 @@ In reading the presented figures, consider that red blocks represent threads, gr
 2. **K2, stochastic rounding:** Each thread processes groups of up to four elements, scales their magnitudes, stochastically rounds them, and restores their signs to produce unsigned codes. Philox4x32-10 assigns random words by seed and logical identifiers, independently of launch geometry. The main output of this stage is the set of scaled codes with the same number of elements as the input vector. 
 <img width="1878" height="2127" alt="CSC612M  Simplified K2 Parallel drawio" src="https://github.com/user-attachments/assets/5618abaf-295b-4b42-9abc-d8e64e48c308" />
 
-3. **K3, packing:** : Each thread writes one payload byte per grid-stride iteration: one code at 8 bits or two at 4 bits. An unpaired final 4-bit code occupies the low nibble, with the high nibble set to zero. The host adds the 20-byte record header.
+3. **K3, packing:** Each thread writes one payload byte per grid-stride iteration: one code at 8 bits or two at 4 bits. An unpaired final 4-bit code occupies the low nibble, with the high nibble set to zero. The host adds the 20-byte record header.
 <img width="3267" height="2091" alt="CSC612M  Simplified K3 Parallel drawio" src="https://github.com/user-attachments/assets/43bac3b5-a3c4-4adb-a7d1-0632027b81ac" />
 
 **Output:** a version-1 `MSQ1` record with a 20-byte header and `ceil(N*bits/8)` payload bytes. Decoding produces FP32 approximations. For nonempty input the byte compression ratio is `4*N / (20 + ceil(N*bits/8))`; tiny records can exceed input size. The [technical contract](docs/technical-contract.md) defines arithmetic, layout, and rejection rules.
@@ -202,10 +205,22 @@ This measures synthetic-vector compression and reconstruction, without training 
 
 #### AHA moments
 
-- **Bunyi: the crossover deserved finer sizes.** The first sweeps used four sizes (2^10, 2^14, 2^18, 2^22), so each crossover could be placed only within a sixteen-fold gap, between 1,024 and 16,384 elements. I realized the crossover was the most informative region and expected finer sizes around it to add little runtime. The final grid therefore has every power of two from 2^10 to 2^14 and steps of a factor of four beyond it. At 4 bits the host-origin crossover then lies between 8,192 and 16,384 elements in both sweeps. At 8 bits the headline sweep brackets it between 4,096 and 16,384 and the second sweep between 8,192 and 16,384. Nothing was measured between 8,192 and 16,384, so the crossover is not located more finely than that.
-- **Bunyi: the kernel speedup is not the delivered speedup.** I expected the large resident speedup to carry through to real use. At 4,194,304 elements on the RTX 5060, resident is 158 to 160 times faster than scalar C, but host-origin, which includes the copies to and from the GPU, is 18.7 to 20.2 times faster. The A100 runs show the same gap, 170 to 180 times against 11.1 to 11.5. So the speedup we can claim depends on whether the copies count, and the report's headline counts them. The gaps are measured. That the copies from pageable memory cause them is a hypothesis, because the sweeps do not test pinned memory.
-- **Chan:** I reran the benchmark on my laptop because I wanted to see how well the desktop comparison would carry over to another machine with a similar GPU. What I took away was that a speedup tells you how two implementations compare. Even if CUDA takes exactly the same time on two machines, a faster CPU baseline on one of them can make its reported speedup smaller. So when I see the crossover shift, I’d first look at the actual times for both paths to see what changed. If I wanted to explain why it shifted, I’d follow up with a controlled test, like changing the host memory setup on the same machine and measuring what happens to the copy time.
-- **Umali:** My main learning from this project revolves around shifting how algorithms are written in the CUDA-paradigm of programming. Specifically, the use of parallel reduction to calculate the global maximum and global sum of squared, max-rescaled magnitudes. Initially, we had an initial K1 implementation where each thread in a thread block processes one element per iteration for the partial maximum kernel stage. Because of this, the reduction implementation is performed such that there is a larger initial number of partial aggregations. As such, we were able to make small optimizations to it, such as the use of the \verb|float4| data type. Because of this, our optimized K1 was able to be more efficient during its initial pass through the input vector, which yielded a theoretically smaller number of partial aggregations to process.  Additionally, we were also able to improve on it by performing the parallel reduction in stages: (1) parallel reduction for warp-level maximum, (2) sequential reduction for block-level maximum because of the smaller number of elements to handle, and (3) parallel reduction for global maximum. This dynamic of further optimizing an algorithm by designing the already optimized algorithm to be applicable in a multi-threaded and multi-core paradigm is my main takeaway, which I could potentially consider in future projects.  
+**Bunyi**
+
+Admittedly, we began this project constraining our study's scope to make it feasible and practical for the group to finish on time while producing work that had a decent chance of getting published. Funnily, we ended up with a final output that I'm very proud of and would be happy to expand beyond the term to submit to PCSC 2027 and perhaps even aim higher.
+
+This was possible due to the extensive planning we made at the start, the alignment meetings we conducted at different points, and the small improvements we proposed and incorporated along the way. In the process, we learned a lot about CUDA and gained intuition on how to optimize programs with lots of data and parallelizable operations.
+
+As simple as our stochastic quantization algorithm was, we quickly realized that it wasn't as straightforward to implement and especially to optimize in CUDA, so there certainly was a learning curve for us. However, my greatest learning was that breaking down big things into smaller parts and decisions makes it easier to understand and approach something, and that's what we did with the stochastic quantization algorithm and the project as a whole. We had to decompose the algorithm into smaller, sequential parts and see how we could parallelize operations, making small decisions along the way. We also brainstormed with AI agents on how to use CUDA's API to optimize certain parts of our implementation, such as the idea of using the `float4` datatype in K1 to handle more values.
+
+We also made other small decisions and improvements along the way like increasing the experiment sweep data sizes, polishing the statistical protocols, and running on other environments. Ultimately, maintaining this balance between feasibility and curiosity helped us get this far.
+
+**Chan**
+
+I reran the benchmark on my laptop because I wanted to see how well the desktop comparison would carry over to another machine with a similar GPU. What I took away was that a speedup tells you how two implementations compare. Even if CUDA takes exactly the same time on two machines, a faster CPU baseline on one of them can make its reported speedup smaller. So when I see the crossover shift, I’d first look at the actual times for both paths to see what changed. If I wanted to explain why it shifted, I’d follow up with a controlled test, like changing the host memory setup on the same machine and measuring what happens to the copy time.
+**Umali**
+
+My main learning from this project revolves around shifting how algorithms are written in the CUDA-paradigm of programming. Specifically, the use of parallel reduction to calculate the global maximum and global sum of squared, max-rescaled magnitudes. Initially, we had an initial K1 implementation where each thread in a thread block processes one element per iteration for the partial maximum kernel stage. Because of this, the reduction implementation is performed such that there is a larger initial number of partial aggregations. As such, we were able to make small optimizations to it, such as the use of the `float4` data type. Because of this, our optimized K1 was able to be more efficient during its initial pass through the input vector, which yielded a theoretically smaller number of partial aggregations to process.  Additionally, we were also able to improve on it by performing the parallel reduction in stages: (1) parallel reduction for warp-level maximum, (2) sequential reduction for block-level maximum because of the smaller number of elements to handle, and (3) parallel reduction for global maximum. This dynamic of further optimizing an algorithm by designing the already optimized algorithm to be applicable in a multi-threaded and multi-core paradigm is my main takeaway, which I could potentially consider in future projects.
 
 
 ### Execution screenshots
@@ -236,12 +251,7 @@ All six captures come from the RTX 5060 machine at revision `9f6a687`. Its sourc
 
 *`stoquant bench-matrix` with `--counts 1024 16384 --bits 4 8 --trials 4 --reps 10 --warmup 3`: all 16 cases pass the correctness gate. This reduced run shows the harness and the summary table only. The reported results come from the two full sweeps above.*
 
-The team’s AI-use declaration is in the [final course report](https://github.com/qu1r0ra/CSC612M-MCO2-Paper/blob/main/course/final/report/report.tex) under “AI-Use Declaration.”
-
-### Final artifacts (pending)
-
-- **TODO (final video):** add the recording link after checking playback, audio, the execution segments, and length. The plan is at most 20 minutes, pending the instructor's confirmation.
-- **TODO (final course report):** link the built PDF of the course report (drafted in the paper repository, `course/final/report/`) and verify access. Keep the separate publication paper outside the package.
+The team’s AI-use declaration is in the [final course report](final-report.pdf) under “AI-Use Declaration.”
 
 ---
 
