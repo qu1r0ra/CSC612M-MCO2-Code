@@ -21,6 +21,7 @@ This repository holds the course implementation, its tests, the benchmark toolin
 
 ### Input, process, output
 In reading the presented figures, consider that red blocks represent threads, green blocks represent blocks, and blue boxes represent data. 
+
 **Input:** raw little-endian FP32 values, a bit width of 4 or 8, a 64-bit seed, and 32-bit tensor and invocation identifiers. Empty and all-zero vectors use scale zero. Nonfinite values and norms unrepresentable as finite FP32 are rejected. Arbitrary lengths include odd lengths and partial CUDA blocks.
 
 1. **K1, scale:** Compute the L2 norm using max-rescaling, grid-stride loops, and staged parallel reductions. The pairwise summation preserves the C implementation’s logical addition order. Effectively, the quantization scale value S is the main output of this stage. 
