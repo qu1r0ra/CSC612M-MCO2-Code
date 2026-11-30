@@ -20,13 +20,13 @@ This repository holds the course implementation, its tests, the benchmark toolin
 | Co-author rerun (repeatability) | Chan completed both sweeps on a second machine. [Receipt](docs/independent-rerun-receipt.md) and [logs](docs/rerun-logs/2026-11-26-5c4e64f-chan/) |
 
 ### Input, process, output
-
+In reading the presented figures, consider that red blocks represent threads, green blocks represent blocks, and blue boxes represent data. 
 **Input:** raw little-endian FP32 values, a bit width of 4 or 8, a 64-bit seed, and 32-bit tensor and invocation identifiers. Empty and all-zero vectors use scale zero. Nonfinite values and norms unrepresentable as finite FP32 are rejected. Arbitrary lengths include odd lengths and partial CUDA blocks.
 
-1. **K1, scale:** Compute the L2 norm using max-rescaling, grid-stride loops, and staged parallel reductions. The pairwise summation preserves the C implementation’s logical addition order.
+1. **K1, scale:** Compute the L2 norm using max-rescaling, grid-stride loops, and staged parallel reductions. The pairwise summation preserves the C implementation’s logical addition order. Effectively, the quantization scale value S is the main output of this stage. 
 <img width="2205" height="1479" alt="CSC612M  Simplified K1 Parallel drawio" src="https://github.com/user-attachments/assets/c6c4bba8-753e-45d2-a77f-93438eaf2474" />
 
-2. **K2, stochastic rounding:** Each thread processes groups of up to four elements, scales their magnitudes, stochastically rounds them, and restores their signs to produce unsigned codes. Philox4x32-10 assigns random words by seed and logical identifiers, independently of launch geometry.
+2. **K2, stochastic rounding:** Each thread processes groups of up to four elements, scales their magnitudes, stochastically rounds them, and restores their signs to produce unsigned codes. Philox4x32-10 assigns random words by seed and logical identifiers, independently of launch geometry. The main output of this stage is the set of scaled codes with the same number of elements as the input vector. 
 <img width="1878" height="2127" alt="CSC612M  Simplified K2 Parallel drawio" src="https://github.com/user-attachments/assets/5618abaf-295b-4b42-9abc-d8e64e48c308" />
 
 3. **K3, packing:** : Each thread writes one payload byte per grid-stride iteration: one code at 8 bits or two at 4 bits. An unpaired final 4-bit code occupies the low nibble, with the high nibble set to zero. The host adds the 20-byte record header.
